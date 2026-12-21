@@ -94,13 +94,23 @@ padding:10px 14px;min-height:44px;cursor:pointer}
 <section><h2>Glucose</h2>
 <label for="unit">Units</label>
 <select id="unit"><option value="0">mmol/L</option><option value="1">mg/dL</option></select>
+<label for="colourMode">Colour mode</label>
+<select id="colourMode" aria-describedby="modeHint"><option value="basic">Basic</option><option value="trio">Trio dynamic</option></select>
+<p class="hint" id="modeHint"></p>
+<div id="basicBox">
 <div class="row" style="margin-top:12px">
 <div><label for="redLow"><span class="dot" style="background:var(--red)"></span>Urgent below</label><input id="redLow" type="number" step="any" inputmode="decimal"></div>
 <div><label for="redHigh"><span class="dot" style="background:var(--red)"></span>Urgent above</label><input id="redHigh" type="number" step="any" inputmode="decimal"></div>
 <div><label for="yellowLow"><span class="dot" style="background:var(--amber)"></span>Warn below</label><input id="yellowLow" type="number" step="any" inputmode="decimal"></div>
 <div><label for="yellowHigh"><span class="dot" style="background:var(--amber)"></span>Warn above</label><input id="yellowHigh" type="number" step="any" inputmode="decimal"></div>
 </div>
-<p class="hint">Green between the warn values. Switching units converts these for you.</p>
+<p class="hint">Switching units converts these for you.</p>
+</div>
+<div id="trioBox" hidden>
+<label for="targetBg">Target</label>
+<input id="targetBg" type="number" step="any" inputmode="decimal" aria-describedby="targetHint">
+<p class="hint" id="targetHint"></p>
+</div>
 <label for="stale">Grey out readings older than (minutes)</label>
 <input id="stale" type="number" min="1" max="120" inputmode="numeric">
 </section>
@@ -112,10 +122,10 @@ padding:10px 14px;min-height:44px;cursor:pointer}
 <div><label for="b2">Level 2 %</label><input id="b2" type="number" min="1" max="100" inputmode="numeric"></div>
 <div><label for="b3">Level 3 %</label><input id="b3" type="number" min="1" max="100" inputmode="numeric"></div>
 </div>
-<label for="nightColours">Colours</label>
-<select id="nightColours"><option value="0">Standard</option><option value="1">Night colours</option>
-<option value="2">Night colours during night hours</option></select>
-<p class="hint">Night colours: a warm grey clock and a dim green reading. High and low readings stay bright amber and red.</p>
+<label for="nightColours">Night colours</label>
+<select id="nightColours"><option value="0">Off</option><option value="1">Always</option>
+<option value="2">During night hours</option></select>
+<p class="hint">A warm grey clock and a dimmer reading when in range. High and low readings stay bright.</p>
 <label class="switch"><span><b>Dim at night</b><br><span class="hint">Off: the level you pick stays put, day and night.</span></span>
 <input type="checkbox" id="nightMode" role="switch"><i></i></label>
 <fieldset id="night"><div class="row3">
@@ -123,7 +133,7 @@ padding:10px 14px;min-height:44px;cursor:pointer}
 <div><label for="nightEnd">Until</label><input id="nightEnd" type="time"></div>
 <div><label for="nightB">Night %</label><input id="nightB" type="number" min="0" max="100" inputmode="numeric"></div>
 </div>
-<p class="hint">Night hours are used by Dim at night and by the night-hours colours option. When dimmed, any button brings the screen back for 30 s.</p></fieldset>
+<p class="hint">Night hours are used by Dim at night and by Night colours. When dimmed, any button brings the screen back for 30 s.</p></fieldset>
 </section>
 
 <section><h2>Clock</h2>
@@ -193,7 +203,7 @@ clock switches over.</p>
 <script>
 const $=id=>document.getElementById(id);
 let cfg=null;
-const thr=['redLow','yellowLow','yellowHigh','redHigh'];
+const thr=['redLow','yellowLow','yellowHigh','redHigh'],bgFields=[...thr,'targetBg'];
 
 // Temperature correction: a picker, because iPhone number pads have no minus key.
 function fmtOffset(v){return v===0?'0.0 °C (none)':(v>0?'+':'−')+Math.abs(v).toFixed(1)+' °C'}
@@ -212,7 +222,8 @@ async function load(){
   $('nightscout').value=cfg.nightscout;
   $('token').placeholder=cfg.tokenSet?'Token set — leave blank to keep':'No token';
   $('unit').value=cfg.showMgdl?1:0;
-  thr.forEach(k=>$(k).value=cfg.showMgdl?cfg[k]:Number(cfg[k]).toFixed(1));
+  bgFields.forEach(k=>$(k).value=cfg.showMgdl?cfg[k]:Number(cfg[k]).toFixed(1));
+  $('colourMode').value=cfg.colourMode;syncMode();
   $('stale').value=cfg.staleMinutes;setOffset(cfg.tempOffset);
   ['b1','b2','b3'].forEach((k,i)=>$(k).value=cfg.brightness[i]);
   $('nightMode').checked=cfg.nightMode;$('nightColours').value=cfg.nightColours;syncNight();$('nightStart').value=cfg.nightStart;$('nightEnd').value=cfg.nightEnd;$('nightB').value=cfg.nightBrightness;
@@ -226,13 +237,20 @@ async function load(){
 async function status(){
   try{const s=await (await fetch('/api/status')).json();
     const c={InRange:'var(--green)',Warning:'var(--amber)',Urgent:'var(--red)'}[s.range];
-    $('now').innerHTML=s.hasBg?'<b style="color:'+(s.stale?'var(--faint)':c)+'">'+s.bg+'</b> '+s.delta+
+    $('now').innerHTML=s.hasBg?'<b style="color:'+(s.stale?'var(--faint)':s.color||c)+'">'+s.bg+'</b> '+s.delta+
       '<br>'+s.time+' · '+s.age:s.time;
   }catch(e){}
 }
 
 $('unit').onchange=()=>{const toMg=$('unit').value==='1';
-  thr.forEach(k=>{const v=parseFloat($(k).value);if(!isNaN(v))$(k).value=toMg?Math.round(v*18):(v/18).toFixed(1)})};
+  bgFields.forEach(k=>{const v=parseFloat($(k).value);if(!isNaN(v))$(k).value=toMg?Math.round(v*18):(v/18).toFixed(1)});syncMode()};
+// Show only the values the chosen colour mode uses.
+function syncMode(){const trio=$('colourMode').value==='trio',mg=$('unit').value==='1';
+  $('basicBox').hidden=trio;$('trioBox').hidden=!trio;
+  $('modeHint').textContent=trio?'The colour slides from red (low) through green (at target) to purple (high), like Trio.'
+    :'Green between the warn values, then amber, then red.';
+  $('targetHint').textContent='Match your Trio target. Red at '+(mg?'55':'3.1')+' or below, purple at '+(mg?'220':'12.2')+' or above.'}
+$('colourMode').onchange=syncMode;
 $('tzPreset').onchange=()=>{if($('tzPreset').value){$('tz').value=$('tzPreset').value;$('tz').style.display='none'}
   else{$('tz').style.display='block';$('tz').focus()}};
 function syncNight(){$('night').disabled=!$('nightMode').checked&&$('nightColours').value!=='2';
@@ -243,7 +261,7 @@ function msg(t,cls){$('msg').textContent=t;$('msg').className=cls||''}
 
 $('save').onclick=async()=>{
   const body={nightscout:$('nightscout').value.trim(),token:$('token').value.trim(),clearToken:$('clearToken').checked,
-    showMgdl:$('unit').value==='1',staleMinutes:+$('stale').value,tempOffset:parseFloat($('tempOffset').value),
+    showMgdl:$('unit').value==='1',colourMode:$('colourMode').value,staleMinutes:+$('stale').value,tempOffset:parseFloat($('tempOffset').value),
     brightness:['b1','b2','b3'].map(k=>+$(k).value),nightMode:$('nightMode').checked,nightColours:+$('nightColours').value,nightBrightness:+$('nightB').value,
     nightStart:$('nightStart').value,nightEnd:$('nightEnd').value,
     layout:document.querySelector('input[name=layout]:checked').value,
@@ -251,7 +269,7 @@ $('save').onclick=async()=>{
     wifi:[{ssid:$('ssid').value.trim(),pass:$('wpass').value,
       orig:$('ssid').value.trim()===(cfg.wifi[0]||{}).ssid?0:-1}]};
   if(!body.wifi[0].ssid){msg('Enter the Wi-Fi network name','err');return}
-  thr.forEach(k=>body[k]=parseFloat($(k).value));
+  bgFields.forEach(k=>body[k]=parseFloat($(k).value));
   $('save').disabled=true;msg('Saving…');
   try{
     const r=await fetch('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});

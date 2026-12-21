@@ -21,6 +21,8 @@ struct ScreenModel {
   char delta[8] = "";   // "+0.2", "-0.3", "0.0" (ASCII minus)
   Trend trend = Trend::None;
   BgRange range = BgRange::InRange;
+  bool trioColours = false;  // colour the reading with trioColor instead of by range
+  uint32_t trioColor = 0;    // RGB888
   bool stale = false;
   char age[20] = "";    // "3 min ago" / "just now" / "Refreshing…"
   bool ageAlert = false;  // age line in red (stale, or a failed refresh)

@@ -26,6 +26,7 @@
 #include "network.h"
 #include "sensor.h"
 #include "timekeeping.h"
+#include "triocolor.h"
 #include "updater.h"
 #include "ota.h"
 #include "version.h"
@@ -159,6 +160,14 @@ ScreenModel buildModel() {
   m.hasBg = true;
   float value = toDisplayUnits(r.sgv, gCfg);
   m.range = classify(value, gCfg);
+  m.trioColours = gCfg.trioColours;
+  if (m.trioColours) {
+    // Night colours dim readings in the standard 70-180 mg/dL range; the
+    // thresholds don't apply (or show on the settings page) in this mode.
+    bool dim = m.night && r.sgv >= 70 && r.sgv <= 180;
+    float target = gCfg.showMgdl ? gCfg.targetBg : gCfg.targetBg * kMgdlPerMmol;
+    m.trioColor = trioColor(r.sgv, target, dim ? kTrioNightBrightness : kTrioBrightness);
+  }
   m.trend = parseTrend(r.direction);
   if (gCfg.showMgdl)
     snprintf(m.bg, sizeof(m.bg), "%d", r.sgv);
@@ -442,6 +451,8 @@ void applySettings(const AppConfig& s) {
   gCfg.yellowHigh = s.yellowHigh;
   gCfg.redLow = s.redLow;
   gCfg.redHigh = s.redHigh;
+  gCfg.trioColours = s.trioColours;
+  gCfg.targetBg = s.targetBg;
   gCfg.staleMinutes = s.staleMinutes;
   gCfg.tempOffset = s.tempOffset;
   gCfg.nightEnabled = s.nightEnabled;

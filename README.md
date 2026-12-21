@@ -34,6 +34,10 @@ struck through, with the age in red.*
 
 ![The four screen layouts, each with an in-range and an urgent reading](docs/layouts.png)
 
+**Trio dynamic colours** (optional), sliding from red through green to purple:
+
+![Readings from 3.1 to 13.5 in Trio dynamic colours](docs/trio-colours.png)
+
 **Startup splash:** a checklist that ticks off as the clock starts, with a hint if something's wrong:
 
 ![Startup splash: starting up, ready, and a Wi-Fi problem](docs/splash.png)
@@ -50,6 +54,7 @@ using made-up example data.*
 - **Big, clear clock** in Barlow Condensed, with the date and room temperature (to 0.1°) above it.
 - **Nightscout glucose** with trend arrow, change since the last reading, and how old it is. Fetched every 60 s.
 - **Your colours:** green in range, amber and red at the thresholds you choose, in mmol/L or mg/dL.
+- **Or Trio's dynamic colours:** the colour slides around your target, as in the [Trio](https://github.com/nightscout/Trio) app.
 - **Stale warning:** if no new reading arrives for 10 minutes (adjustable), the value greys out and is struck through.
 - **Settings page** in your browser: Nightscout, ranges, brightness, night dimming, time zone, Wi-Fi.
 - **One-click updates:** the clock checks GitHub for new releases every 2 days. Press *Install* on the
@@ -188,8 +193,8 @@ The log is kept in memory, so it starts fresh after a restart, but the first ent
 
 ## Settings page
 
-Everything is editable at **http://m5clock.local**: Nightscout site and token, units, range thresholds, stale
-time, brightness levels, night dimming, screen layout, 12/24-hour time, date format, time zone, temperature correction and Wi-Fi.
+Everything is editable at **http://m5clock.local**: Nightscout site and token, units, colour mode, range
+thresholds or target, stale time, brightness levels, night dimming, screen layout, 12/24-hour time, date format, time zone, temperature correction and Wi-Fi.
 
 - Display changes apply instantly. Changing Nightscout or Wi-Fi saves and restarts the clock.
 - The token and Wi-Fi password are never sent to the browser. Leave those fields blank to keep them.
@@ -244,6 +249,8 @@ New in this firmware (ignored by the original):
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `tz` | `GMT0BST,M3.5.0/1,M10.5.0` | [POSIX time zone](https://www.gnu.org/software/libc/manual/html_node/TZ-Variable.html), so summer time switches automatically. Presets on the settings page. |
+| `colour_mode` | `basic` | `basic` = the range colours above, `trio` = Trio's dynamic colours |
+| `target_bg` | `5.6` | Your target for `trio`, in the display unit (3.9–10.0 mmol/L or 70–180 mg/dL) |
 | `stale_minutes` | `10` | Readings older than this are shown as stale |
 | `temp_offset` | `0` | Added to the temperature sensor reading, in °C (e.g. `-3` if it reads high) |
 | `night_mode` | `0` | `1` turns night dimming on |
@@ -299,6 +306,7 @@ src/updater.cpp      GitHub release checks + verified installs   (include/update
 src/eventlog.cpp     in-memory event log                         (include/eventlog.h)
 src/sensor.cpp       DHT12 over I2C                              (include/sensor.h)
 src/timekeeping.cpp  TZ/NTP and clock/date formatting            (include/timekeeping.h)
+include/triocolor.h  Trio's dynamic colour formula
 include/glucose.h    units, range classification, trend parsing
 tools/               font generator, previews, CA bundle, release packaging
 certs/               root CA bundle for verifying GitHub (tools/make_ca_bundle.py)
@@ -338,7 +346,7 @@ Regenerating assets (fonts, screen previews and the settings-page screenshot):
 python3 -m venv tools/.venv && tools/.venv/bin/pip install pillow
 tools/.venv/bin/python tools/make_fonts.py     # fonts/*.vlw from the Barlow TTFs (then rebuild)
 tools/.venv/bin/pip install certifi cryptography && tools/.venv/bin/python tools/make_ca_bundle.py   # certs/
-tools/.venv/bin/python tools/preview.py        # docs/preview.png, layouts.png, clock.png, splash.png
+tools/.venv/bin/python tools/preview.py        # docs/preview.png, layouts.png, trio-colours.png, clock.png, splash.png
 python3 tools/settings_screenshot.py           # docs/settings.png (needs Google Chrome)
 ```
 

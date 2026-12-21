@@ -10,6 +10,10 @@
 
 constexpr int kMaxWifi = 10;  // [wlan0]..[wlan9]
 
+// Allowed range for targetBg, in the display unit.
+constexpr float targetMin(bool mgdl) { return mgdl ? 70.0f : 3.9f; }
+constexpr float targetMax(bool mgdl) { return mgdl ? 180.0f : 10.0f; }
+
 struct AppConfig {
   // [config]
   char nightscout[128] = "";  // host or URL of the Nightscout site
@@ -25,6 +29,11 @@ struct AppConfig {
   float yellowHigh = 9.0f;
   float redLow = 3.9f;
   float redHigh = 11.0f;
+
+  // colour_mode: basic colours by the thresholds above; trio slides the colour
+  // around targetBg (display units) like Trio's dynamic colours.
+  bool trioColours = false;
+  float targetBg = 5.6f;
 
   // New keys (this firmware only).
   int staleMinutes = 10;

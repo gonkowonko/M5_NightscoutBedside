@@ -87,11 +87,21 @@ bool loadConfig(const char* path, AppConfig& cfg) {
     cfg.yellowHigh *= 18;
     cfg.redLow *= 18;
     cfg.redHigh *= 18;
+    cfg.targetBg = 100;
   }
   r.number("yellow_low", cfg.yellowLow);
   r.number("yellow_high", cfg.yellowHigh);
   r.number("red_low", cfg.redLow);
   r.number("red_high", cfg.redHigh);
+  char mode[12];
+  if (r.str("config", "colour_mode", mode, sizeof(mode))) cfg.trioColours = strcasecmp(mode, "trio") == 0;
+  float target = 0;
+  if (r.number("target_bg", target)) {
+    if (target >= targetMin(cfg.showMgdl) && target <= targetMax(cfg.showMgdl))
+      cfg.targetBg = target;
+    else
+      logEvent("target_bg out of range, ignored");
+  }
 
   // Time zone: tz (POSIX) wins. Without it, M5_NightscoutMon's time_zone/dst
   // offsets are used. That firmware had no automatic summer time (users
@@ -187,6 +197,8 @@ bool saveConfig(const char* path, const AppConfig& cfg) {
   ini.set("config", "yellow_high", fmtNumber(cfg.yellowHigh));
   ini.set("config", "red_low", fmtNumber(cfg.redLow));
   ini.set("config", "red_high", fmtNumber(cfg.redHigh));
+  ini.set("config", "colour_mode", cfg.trioColours ? "trio" : "basic");
+  ini.set("config", "target_bg", fmtNumber(cfg.targetBg));
   ini.set("config", "brightness1", String(cfg.brightness[0]));
   ini.set("config", "brightness2", String(cfg.brightness[1]));
   ini.set("config", "brightness3", String(cfg.brightness[2]));

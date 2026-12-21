@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.7.0 — 2026-12-21
+
+- **Trio dynamic colours** (`colour_mode`, `target_bg`): the reading's colour slides from red when low,
+  through green at your target, to purple when high, using the same formula as the Trio app. Choose
+  *Trio dynamic* under Colour mode on the settings page and set your target. *Basic*, the original
+  green, amber and red limits, is still the default. The page shows only the values the mode uses.
+- The night colours setting is now labelled *Night colours: Off, Always, During night hours*. In Trio
+  mode, readings from 3.9 to 10.0 mmol/L (70 to 180 mg/dL) are dimmed and the rest stay bright.
+
 ## 1.6.0 — 2026-12-21
 
 - **Screen layouts** (`layout`): choose how the clock and glucose share the screen, on the settings

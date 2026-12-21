@@ -7,6 +7,7 @@ same way M5GFX does, so it doubles as a check of tools/make_fonts.py output.
     tools/.venv/bin/python tools/preview.py      # writes docs/preview.png
 """
 
+import colorsys
 import math
 import os
 import struct
@@ -68,6 +69,14 @@ class Vlw:
                 img.paste(Image.new("RGB", (gw, h), col), (x + dx, baseline - dy), mask)
             x += adv
         return w
+
+
+def trio_color(mgdl, target, brightness=0.9):
+    if mgdl <= target:
+        hue = 120 * max(0, mgdl - 55) / (target - 55)
+    else:
+        hue = 120 + 150 * min(1, (mgdl - target) / (220 - target))
+    return "#%02X%02X%02X" % tuple(int(255 * c + 0.5) for c in colorsys.hsv_to_rgb(hue / 360, 0.6, brightness))
 
 
 def arrow(draw, cx, cy, angle, box, color):
@@ -201,6 +210,16 @@ def main():
                          age="14 min ago", layout=name), (i * (W + gap), H + gap))
     lay.save(os.path.join(ROOT, "docs", "layouts.png"))
     print(os.path.join(ROOT, "docs", "layouts.png"))
+    # Trio dynamic colours (include/triocolor.h) for a target of 5.6.
+    trio = Image.new("RGB", (4 * W + 3 * gap, 2 * H + gap), "#444")
+    for i, (bg, tr, dlt) in enumerate([("3.1", "SingleDown", "-0.4"), ("4.2", "FortyFiveDown", "-0.2"),
+                                       ("4.9", "Flat", "-0.1"), ("5.6", "Flat", "0.0"), ("7.4", "Flat", "+0.1"),
+                                       ("9.0", "FortyFiveUp", "+0.3"), ("10.6", "FortyFiveUp", "+0.4"),
+                                       ("13.5", "SingleUp", "+0.6")]):
+        trio.paste(screen(f, "Wed 14 Oct", "19.5°C", "23:47", bg, dlt, tr, trio_color(float(bg) * 18, 5.6 * 18),
+                          age="2 min ago", layout="glucose_first"), ((i % 4) * (W + gap), (i // 4) * (H + gap)))
+    trio.save(os.path.join(ROOT, "docs", "trio-colours.png"))
+    print(os.path.join(ROOT, "docs", "trio-colours.png"))
     boot = [
         splash(f, [("ok", "Settings", "M5NS.INI"), ("ok", "Wi-Fi", "MyHomeWiFi"),
                    ("wait", "Time", ""), ("todo", "Nightscout", "")], "Starting up\u2026"),

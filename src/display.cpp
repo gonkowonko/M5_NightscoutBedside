@@ -35,7 +35,8 @@ constexpr Palette kNightPalette = {0x8C8379u, 0x5F5952u, 0x1C1B1Au, 0x4A4642u, 0
 
 const Palette& palette(const ScreenModel& m) { return m.night ? kNightPalette : kDayPalette; }
 
-uint32_t rangeColor(const ScreenModel& m) {
+uint32_t readingColor(const ScreenModel& m) {
+  if (m.trioColours) return m.trioColor;
   switch (m.range) {
     case BgRange::Urgent: return kRed;
     case BgRange::Warning: return kAmber;
@@ -286,7 +287,7 @@ void drawStrip(const ScreenModel& m) {
   const Layout& l = layoutOf(m);
   const Palette& p = palette(m);
   const int top = l.dividerY + 1;
-  uint32_t color = !m.hasBg || m.stale ? p.grey : rangeColor(m);
+  uint32_t color = !m.hasBg || m.stale ? p.grey : readingColor(m);
 
   char delta[12] = "";
   if (m.hasBg && m.delta[0] == '-')
@@ -317,7 +318,8 @@ void drawStrip(const ScreenModel& m) {
 
 bool stripChanged(const ScreenModel& a, const ScreenModel& b) {
   return a.hasBg != b.hasBg || strcmp(a.bg, b.bg) || strcmp(a.delta, b.delta) ||
-         a.trend != b.trend || a.range != b.range || a.stale != b.stale || strcmp(a.age, b.age) ||
+         a.trend != b.trend || a.range != b.range || a.trioColours != b.trioColours ||
+         a.trioColor != b.trioColor || a.stale != b.stale || strcmp(a.age, b.age) ||
          a.ageAlert != b.ageAlert;
 }
 

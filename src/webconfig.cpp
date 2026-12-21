@@ -75,6 +75,8 @@ void handleGetConfig() {
   doc["yellowLow"] = roundTo(c.yellowLow, c.showMgdl);
   doc["yellowHigh"] = roundTo(c.yellowHigh, c.showMgdl);
   doc["redHigh"] = roundTo(c.redHigh, c.showMgdl);
+  doc["colourMode"] = c.trioColours ? "trio" : "basic";
+  doc["targetBg"] = roundTo(c.targetBg, c.showMgdl);
   doc["staleMinutes"] = c.staleMinutes;
   doc["tempOffset"] = roundf(c.tempOffset * 10) / 10;
   JsonArray b = doc["brightness"].to<JsonArray>();
@@ -111,6 +113,11 @@ void handleStatus() {
   doc["delta"] = m.delta;
   doc["age"] = m.age;
   doc["stale"] = m.stale;
+  if (m.trioColours) {
+    char color[8];
+    snprintf(color, sizeof(color), "#%06X", (unsigned)m.trioColor);
+    doc["color"] = color;
+  }
   doc["range"] = m.range == BgRange::Urgent    ? "Urgent"
                  : m.range == BgRange::Warning ? "Warning"
                                                : "InRange";
@@ -153,6 +160,13 @@ void handlePostConfig() {
   if (!(next.redLow <= next.yellowLow && next.yellowLow < next.yellowHigh &&
         next.yellowHigh <= next.redHigh))
     return sendError("Thresholds must go: urgent below ≤ warn below < warn above ≤ urgent above");
+
+  const char* mode = in["colourMode"] | "";
+  if (strcmp(mode, "basic") && strcmp(mode, "trio")) return sendError("Choose a colour mode");
+  next.trioColours = strcmp(mode, "trio") == 0;
+  next.targetBg = in["targetBg"] | NAN;
+  if (!(next.targetBg >= targetMin(next.showMgdl) && next.targetBg <= targetMax(next.showMgdl)))
+    return sendError(next.showMgdl ? "Target must be 70–180 mg/dL" : "Target must be 3.9–10.0 mmol/L");
 
   next.staleMinutes = in["staleMinutes"] | 0;
   if (next.staleMinutes < 1 || next.staleMinutes > 240) return sendError("Stale minutes must be 1–240");
