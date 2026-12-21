@@ -30,6 +30,10 @@ reads the same `M5NS.INI` file, so one SD card works with either firmware.
 *In range, flat · above range (amber), rising · urgent low (red), falling fast · stale data: greyed out and
 struck through, with the age in red.*
 
+**Four layouts:** Big clock (the default), Balanced, Glucose first and Equal rows:
+
+![The four screen layouts, each with an in-range and an urgent reading](docs/layouts.png)
+
 **Startup splash:** a checklist that ticks off as the clock starts, with a hint if something's wrong:
 
 ![Startup splash: starting up, ready, and a Wi-Fi problem](docs/splash.png)
@@ -53,6 +57,7 @@ using made-up example data.*
 - **Optional night dimming** between set hours. Any button brings the brightness back for 30 s.
 - **Night colours** (optional, always or just at night): a warm grey clock and a dim green reading, so only a
   high or low reading stands out.
+- **Four screen layouts**, from a big clock to a big glucose reading.
 - **Automatic summer time** (BST/GMT by default) via NTP.
 - **Status and log pages** on the device, showing what went wrong overnight (Wi-Fi drops, Nightscout errors, stale data).
 - Keeps working through network blips: it shows the last good reading and never reboot-loops.
@@ -184,7 +189,7 @@ The log is kept in memory, so it starts fresh after a restart, but the first ent
 ## Settings page
 
 Everything is editable at **http://m5clock.local**: Nightscout site and token, units, range thresholds, stale
-time, brightness levels, night dimming, 12/24-hour time, date format, time zone, temperature correction and Wi-Fi.
+time, brightness levels, night dimming, screen layout, 12/24-hour time, date format, time zone, temperature correction and Wi-Fi.
 
 - Display changes apply instantly. Changing Nightscout or Wi-Fi saves and restarts the clock.
 - The token and Wi-Fi password are never sent to the browser. Leave those fields blank to keep them.
@@ -245,6 +250,7 @@ New in this firmware (ignored by the original):
 | `night_start`, `night_end` | `22:00`, `07:00` | Night hours (local time), for dimming and night colours |
 | `night_brightness` | `5` | Brightness during the night, in % (`0` = backlight off) |
 | `night_colours` | `0` | `1` = night colours always, `2` = only during night hours. A warm grey clock and a dim green in-range reading; high and low stay bright amber and red. |
+| `layout` | `big_clock` | Screen layout: `big_clock`, `balanced`, `glucose_first` or `equal_rows` |
 
 Unknown keys are ignored, so the original firmware's sound, LED and page settings can stay in the file.
 
@@ -332,11 +338,11 @@ Regenerating assets (fonts, screen previews and the settings-page screenshot):
 python3 -m venv tools/.venv && tools/.venv/bin/pip install pillow
 tools/.venv/bin/python tools/make_fonts.py     # fonts/*.vlw from the Barlow TTFs (then rebuild)
 tools/.venv/bin/pip install certifi cryptography && tools/.venv/bin/python tools/make_ca_bundle.py   # certs/
-tools/.venv/bin/python tools/preview.py        # docs/preview.png, docs/clock.png, docs/splash.png
+tools/.venv/bin/python tools/preview.py        # docs/preview.png, layouts.png, clock.png, splash.png
 python3 tools/settings_screenshot.py           # docs/settings.png (needs Google Chrome)
 ```
 
-`make_fonts.py` picks the largest clock size where `HH:MM` still fits the 292 px width. That's 140 px, with digits
+For the Big clock layout, `make_fonts.py` picks the largest clock size where `HH:MM` still fits the 292 px width. That's 140 px, with digits
 about 100 px tall.
 
 Host test for the INI editor (keeps every unmanaged line, line endings and comments intact):

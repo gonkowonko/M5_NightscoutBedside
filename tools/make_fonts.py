@@ -57,6 +57,15 @@ FONTS = {
     "title": (NUM_TTF, 30, " ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"),
     "text18": (TXT_TTF, 18, ASCII + "°…·"),
     "text14": (TXT_TTF, 14, ASCII + "°…·"),
+    # Balanced, Glucose first and Equal rows layouts
+    "num46":  (NUM_TTF, 46, "0123456789.:+-" + MINUS),
+    "num50":  (NUM_TTF, 50, "0123456789.:+-" + MINUS),
+    "num80":  (NUM_TTF, 80, "0123456789.:+-" + MINUS),
+    "num96":  (NUM_TTF, 96, "0123456789.:+-" + MINUS),
+    "num104": (NUM_TTF, 104, "0123456789.:+-" + MINUS),
+    "num136": (NUM_TTF, 136, "0123456789.:+-" + MINUS),
+    "text20": (TXT_TTF, 20, ASCII + "°…·"),
+    "text26": (TXT_TTF, 26, ASCII + "°…·"),
 }
 
 

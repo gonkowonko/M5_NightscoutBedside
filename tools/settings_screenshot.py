@@ -21,7 +21,7 @@ CONFIG = {
     "nightscout": "https://yoursite.example.com", "tokenSet": True, "showMgdl": False,
     "redLow": 3.9, "yellowLow": 4.5, "yellowHigh": 9.0, "redHigh": 11.0, "staleMinutes": 10, "tempOffset": -2,
     "brightness": [40, 100, 10], "nightMode": True, "nightBrightness": 5,
-    "nightStart": "22:00", "nightEnd": "07:00", "timeFormat": 0, "dateFormat": 0,
+    "nightStart": "22:00", "nightEnd": "07:00", "nightColours": 0, "layout": "big_clock", "timeFormat": 0, "dateFormat": 0,
     "tz": "GMT0BST,M3.5.0/1,M10.5.0", "version": "1.1.0", "build": "Oct 14 2026 14:34:15",
     "wifi": [{"ssid": "MyHomeWiFi", "orig": 0, "hasPass": True}],
 }

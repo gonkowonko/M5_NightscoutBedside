@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.6.0 — 2026-12-21
+
+- **Screen layouts** (`layout`): choose how the clock and glucose share the screen, on the settings
+  page under Clock. *Big clock* is the original and still the default. *Balanced* has a smaller clock
+  and a larger reading, *Glucose first* makes the reading the biggest thing on the screen, and *Equal
+  rows* gives both the same size. The delta and "min ago" text are larger in all three new layouts.
+
 ## 1.5.0 — 2026-10-15
 
 - **Night colours** (`night_colours`): a warm grey clock, date and temperature, and a dim green

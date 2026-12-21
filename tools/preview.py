@@ -17,16 +17,21 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FONTS = os.path.join(ROOT, "fonts")
 
 W, H = 320, 240
-PAD_X, PAD_TOP, PAD_BOTTOM = 14, 10, 12
+PAD_X = 14
 CONTENT_W = W - 2 * PAD_X
-TOP_Y, TOP_H = PAD_TOP, 22
-STRIP_H = 62
-STRIP_Y = H - PAD_BOTTOM - STRIP_H
-DIVIDER_Y = STRIP_Y - 1
-CLOCK_Y = TOP_Y + TOP_H + 8
-CLOCK_H = DIVIDER_Y - 1 - CLOCK_Y
-BG_CY, DELTA_CY, AGE_CY = STRIP_H // 2, 22, 45
-ARROW_GAP, ARROW_BOX, DOUBLE_GAP = 12, 34, 20
+DATE_LINE_H, MIN_GAP = 24, 4
+
+# Mirrors kLayouts in src/display.cpp. Texts are (font, align, centre y).
+LAYOUTS = {
+    "big_clock": dict(divider=165, time=("clock", "center", 102), date=("line", 21), bg=("bg", 197),
+                      arrow=(12, 34), strike=4, delta=("delta", "right", 188), age=("text14", "right", 211)),
+    "balanced": dict(divider=130, time=("num104", "center", 82), date=("line", 21), bg=("num80", 182),
+                     arrow=(8, 34), strike=5, delta=("num46", "right", 161), age=("text20", "right", 207)),
+    "glucose_first": dict(divider=59, time=("num50", "left", 30), date=("stacked", 19), bg=("num136", 122),
+                          arrow=(12, 46), strike=6, delta=("num46", "left", 208), age=("text26", "right", 208)),
+    "equal_rows": dict(divider=96, time=("num96", "left", 50), date=("split", 24), bg=("num96", 142),
+                       arrow=(10, 42), strike=6, delta=("num46", "right", 142), age=("text26", "left", 209)),
+}
 
 CLOCK, DIM, DIVIDER, GREY = "#F3F4F6", "#9CA3AF", "#262626", "#6B7280"
 RED, AMBER, GREEN = "#F87171", "#FBBF24", "#4ADE80"
@@ -65,8 +70,8 @@ class Vlw:
         return w
 
 
-def arrow(draw, cx, cy, angle, color):
-    length, head, r = ARROW_BOX - 6, ARROW_BOX * 0.4, 2.5
+def arrow(draw, cx, cy, angle, box, color):
+    length, head, r = box - 6, box * 0.4, 2.5
     a = math.radians(angle)
     hx, hy = cx + math.cos(a) * length / 2, cy + math.sin(a) * length / 2
     tx, ty = cx - math.cos(a) * length / 2, cy - math.sin(a) * length / 2
@@ -84,31 +89,48 @@ ANGLES = {"DoubleUp": -90, "SingleUp": -90, "FortyFiveUp": -45, "Flat": 0,
           "FortyFiveDown": 45, "SingleDown": 90, "DoubleDown": 90}
 
 
-def screen(f, date, temp, time, bg=None, delta="", trend=None, color=GREEN, stale=False, age=""):
+def screen(f, date, temp, time, bg=None, delta="", trend=None, color=GREEN, stale=False, age="",
+           layout="big_clock"):
+    l = LAYOUTS[layout]
     img = Image.new("RGB", (W, H), "black")
     d = ImageDraw.Draw(img)
-    cy = TOP_Y + TOP_H // 2
-    f["text18"].draw(img, date, PAD_X, cy, "left", DIM)
-    f["text18"].draw(img, temp, PAD_X + CONTENT_W, cy, "right", DIM)
-    f["clock"].draw(img, time, PAD_X + CONTENT_W // 2, CLOCK_Y + CLOCK_H // 2, "center", CLOCK)
-    d.line([(PAD_X, DIVIDER_Y), (PAD_X + CONTENT_W - 1, DIVIDER_Y)], fill=DIVIDER)
+    edge = {"left": PAD_X, "center": PAD_X + CONTENT_W // 2, "right": PAD_X + CONTENT_W}
 
-    y = STRIP_Y
-    if bg is None:
-        f["bg"].draw(img, "---", PAD_X, y + BG_CY, "left", GREY)
-        return img
-    color = GREY if stale else color
-    w = f["bg"].draw(img, bg, PAD_X, y + BG_CY, "left", color)
-    if stale:
-        d.rectangle([PAD_X, y + BG_CY - 2, PAD_X + w - 1, y + BG_CY + 1], fill=GREY)
-    if trend:
-        ax = PAD_X + w + ARROW_GAP + ARROW_BOX / 2
-        arrow(d, ax, y + BG_CY, ANGLES[trend], color)
+    font, align, cy = l["time"]
+    f[font].draw(img, time, edge[align], cy, align, CLOCK)
+    style, y = l["date"]
+    if style == "line":
+        f["text18"].draw(img, date, edge["left"], y, "left", DIM)
+        f["text18"].draw(img, temp, edge["right"], y, "right", DIM)
+    else:
+        for text in (date.split(" ", 1) if style == "split" else [date]) + [temp]:
+            f["text18"].draw(img, text, edge["right"], y, "right", DIM)
+            y += DATE_LINE_H
+    d.line([(PAD_X, l["divider"]), (PAD_X + CONTENT_W - 1, l["divider"])], fill=DIVIDER)
+
+    font, cy = l["bg"]
+    if bg is None or stale:
+        color = GREY
+    right = PAD_X + f[font].draw(img, "---" if bg is None else bg, PAD_X, cy, "left", color)
+    if bg is not None and stale:
+        d.rectangle([PAD_X, cy - l["strike"] // 2, right - 1, cy - l["strike"] // 2 + l["strike"] - 1], fill=GREY)
+    if bg is not None and trend:
+        gap, box = l["arrow"]
+        x = right + gap
+        arrow(d, x + box // 2, cy, ANGLES[trend], box, color)
+        right = x + box
         if trend.startswith("Double"):
-            arrow(d, ax + DOUBLE_GAP, y + BG_CY, ANGLES[trend], color)
-    delta = delta.replace("-", "−")
-    f["delta"].draw(img, delta, PAD_X + CONTENT_W, y + DELTA_CY, "right", color)
-    f["text14"].draw(img, age, PAD_X + CONTENT_W, y + AGE_CY, "right", RED if stale else DIM)
+            arrow(d, x + box // 2 + box * 3 // 5, cy, ANGLES[trend], box, color)
+            right += box * 3 // 5
+
+    def beside(spec, small, text, c):
+        font, align, cy = spec
+        if align == "right" and l["delta"][1] == "right" and right + MIN_GAP + f[font].width(text) > edge["right"]:
+            font = small
+        f[font].draw(img, text, edge[align], cy, align, c)
+
+    beside(l["delta"], "delta", delta.replace("-", "−"), color)
+    beside(l["age"], "text14", age, RED if stale or age == "Refresh failed" else DIM)
     return img
 
 
@@ -152,7 +174,9 @@ def splash(f, steps, footer, alert=False, version="1.4.0", frame=0):
 
 
 def main():
-    f = {n: Vlw(os.path.join(FONTS, n + ".vlw")) for n in ("clock", "bg", "delta", "text18", "text14", "title")}
+    f = {n: Vlw(os.path.join(FONTS, n + ".vlw")) for n in ("clock", "bg", "delta", "text18", "text14", "title",
+                                                         "num46", "num50", "num80", "num96", "num104", "num136",
+                                                         "text20", "text26")}
     shots = [
         screen(f, "Wed 14 Oct", "19.5°C", "23:47", "5.8", "+0.2", "Flat", GREEN, age="2 min ago"),
         screen(f, "Wed 14 Oct", "19.5°C", "03:12", "10.4", "+0.6", "FortyFiveUp", AMBER, age="just now"),
@@ -167,6 +191,16 @@ def main():
     out = os.path.join(ROOT, "docs", "preview.png")
     sheet.save(out)
     print(out)
+    # Every layout (columns) in two states (rows).
+    names = list(LAYOUTS)
+    lay = Image.new("RGB", (4 * W + 3 * gap, 2 * H + gap), "#444")
+    for i, name in enumerate(names):
+        lay.paste(screen(f, "Wed 14 Oct", "19.5°C", "23:47", "5.8", "+0.2", "Flat", GREEN, age="2 min ago",
+                         layout=name), (i * (W + gap), 0))
+        lay.paste(screen(f, "Wed 28 Oct", "19.5°C", "20:08", "22.4", "-1.8", "DoubleDown", RED,
+                         age="14 min ago", layout=name), (i * (W + gap), H + gap))
+    lay.save(os.path.join(ROOT, "docs", "layouts.png"))
+    print(os.path.join(ROOT, "docs", "layouts.png"))
     boot = [
         splash(f, [("ok", "Settings", "M5NS.INI"), ("ok", "Wi-Fi", "MyHomeWiFi"),
                    ("wait", "Time", ""), ("todo", "Nightscout", "")], "Starting up\u2026"),

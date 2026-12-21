@@ -10,27 +10,9 @@ namespace {
 constexpr int kW = 320;
 constexpr int kH = 240;
 constexpr int kPadX = 14;
-constexpr int kPadTop = 10;
-constexpr int kPadBottom = 12;
 constexpr int kContentW = kW - 2 * kPadX;  // 292: every region is this wide
 
-constexpr int kTopY = kPadTop;
-constexpr int kTopH = 22;
-constexpr int kStripH = 62;
-constexpr int kStripY = kH - kPadBottom - kStripH;  // 166
-constexpr int kDividerY = kStripY - 1;              // 165
-constexpr int kClockY = kTopY + kTopH + 8;          // 40
-constexpr int kClockH = kDividerY - 1 - kClockY;    // 124
-
 constexpr int kBandH = 32;  // band sprite: 292 x 32 x 16 bit = 18.7 KB
-
-// Bottom strip, relative to the strip's top.
-constexpr int kBgCenterY = kStripH / 2;
-constexpr int kDeltaCenterY = 22;
-constexpr int kAgeCenterY = 45;
-constexpr int kArrowGap = 12;
-constexpr int kArrowBox = 34;
-constexpr int kDoubleArrowGap = 20;  // DoubleUp/DoubleDown: second arrow offset
 
 // ---- Colours (RGB888) -------------------------------------------------------
 constexpr uint32_t kBg = 0x000000u;
@@ -75,6 +57,14 @@ EMBEDDED_FONT(delta)
 EMBEDDED_FONT(title)
 EMBEDDED_FONT(text18)
 EMBEDDED_FONT(text14)
+EMBEDDED_FONT(num46)
+EMBEDDED_FONT(num50)
+EMBEDDED_FONT(num80)
+EMBEDDED_FONT(num96)
+EMBEDDED_FONT(num104)
+EMBEDDED_FONT(num136)
+EMBEDDED_FONT(text20)
+EMBEDDED_FONT(text26)
 
 struct Face {
   lgfx::PointerWrapper data;
@@ -90,7 +80,17 @@ Face gDeltaFace(delta_start, delta_end);
 Face gTextFace(text18_start, text18_end);  // date, temperature
 Face gSmallFace(text14_start, text14_end);  // "N min ago", splash checklist
 Face gTitleFace(title_start, title_end);    // splash title
-Face* const gFaces[] = {&gClockFace, &gBgFace, &gDeltaFace, &gTextFace, &gSmallFace, &gTitleFace};
+Face gNum46(num46_start, num46_end);  // the other layouts' numbers and age text
+Face gNum50(num50_start, num50_end);
+Face gNum80(num80_start, num80_end);
+Face gNum96(num96_start, num96_end);
+Face gNum104(num104_start, num104_end);
+Face gNum136(num136_start, num136_end);
+Face gText20(text20_start, text20_end);
+Face gText26(text26_start, text26_end);
+Face* const gFaces[] = {&gClockFace, &gBgFace,  &gDeltaFace, &gTextFace, &gSmallFace,
+                        &gTitleFace, &gNum46,   &gNum50,     &gNum80,    &gNum96,
+                        &gNum104,    &gNum136,  &gText20,    &gText26};
 
 uint32_t be32(const uint8_t* p) { return (uint32_t)p[0] << 24 | p[1] << 16 | p[2] << 8 | p[3]; }
 
@@ -133,6 +133,12 @@ int drawText(LGFX_Sprite& s, const Face& f, const char* text, int x, int centerY
   return s.textWidth(text);
 }
 
+int textWidth(LGFX_Sprite& s, const Face& f, const char* text) {
+  s.setFont(&f.vlw);
+  s.setTextSize(1);
+  return s.textWidth(text);
+}
+
 // Renders one full-width region through the band sprite, top to bottom.
 // `draw` receives the sprite and the y offset of the band within the region.
 template <typename F>
@@ -160,31 +166,84 @@ float trendAngle(Trend t) {  // degrees, 0 = right, positive = clockwise (down)
 }
 
 // A line with a chevron head, centred on (cx, cy).
-void drawArrow(LGFX_Sprite& s, float cx, float cy, float angleDeg, uint32_t color) {
-  constexpr float kLen = kArrowBox - 6;
-  constexpr float kHead = kArrowBox * 0.4f;
+void drawArrow(LGFX_Sprite& s, float cx, float cy, float angleDeg, int box, uint32_t color) {
+  const float len = box - 6;
+  const float head = box * 0.4f;
   constexpr float kStroke = 2.5f;  // radius, i.e. 5 px wide
   float a = angleDeg * DEG_TO_RAD;
   float dx = cosf(a), dy = sinf(a);
-  float hx = cx + dx * kLen / 2, hy = cy + dy * kLen / 2;
-  float tx = cx - dx * kLen / 2, ty = cy - dy * kLen / 2;
+  float hx = cx + dx * len / 2, hy = cy + dy * len / 2;
+  float tx = cx - dx * len / 2, ty = cy - dy * len / 2;
   s.drawWideLine(tx, ty, hx, hy, kStroke, color);
   for (float side : {-1.0f, 1.0f}) {
     float b = a + PI + side * PI / 4;
-    s.drawWideLine(hx, hy, hx + cosf(b) * kHead, hy + sinf(b) * kHead, kStroke, color);
+    s.drawWideLine(hx, hy, hx + cosf(b) * head, hy + sinf(b) * head, kStroke, color);
   }
 }
 
-void drawTrend(LGFX_Sprite& s, Trend t, int x, int cy, uint32_t color) {
-  if (t == Trend::None) return;
+// Draws the arrow(s) with their left edge at x. Returns the right edge.
+int drawTrend(LGFX_Sprite& s, Trend t, int x, int cy, int box, uint32_t color) {
   float angle = trendAngle(t);
-  if (t == Trend::DoubleUp || t == Trend::DoubleDown) {
-    drawArrow(s, x + kArrowBox / 2, cy, angle, color);
-    drawArrow(s, x + kArrowBox / 2 + kDoubleArrowGap, cy, angle, color);
-  } else {
-    drawArrow(s, x + kArrowBox / 2.0f, cy, angle, color);
-  }
+  drawArrow(s, x + box / 2, cy, angle, box, color);
+  if (t != Trend::DoubleUp && t != Trend::DoubleDown) return x + box;
+  int offset = box * 3 / 5;
+  drawArrow(s, x + box / 2 + offset, cy, angle, box, color);
+  return x + box + offset;
 }
+
+// ---- Layouts ----------------------------------------------------------------
+// Above the divider: time, date, temperature. Below it: reading, trend, delta
+// and age. x is in content coordinates (0 at the side padding); y is a screen
+// coordinate, the vertical centre of the text. tools/preview.py mirrors these.
+
+enum class DateStyle : uint8_t {
+  Line,     // date on the left, temperature on the right
+  Stacked,  // both on the right, one above the other
+  Split,    // as Stacked, with the weekday on its own line
+};
+
+struct TextPos {
+  const Face& face;
+  Align align;  // against the left, centre or right of the content area
+  int cy;
+};
+
+struct Layout {
+  int dividerY;
+  TextPos time;
+  DateStyle dateStyle;
+  int dateY;  // first line
+  TextPos bg;  // always left-aligned
+  int arrowGap, arrowBox;
+  int strikeH;  // strike-through thickness for stale readings
+  TextPos delta, age;
+};
+
+constexpr int kDateLineH = 24;  // Stacked and Split
+constexpr int kMinGap = 4;      // smallest gap between texts sharing a line
+
+const Layout kLayouts[kLayoutCount] = {
+    // BigClock
+    {165, {gClockFace, Align::Center, 102}, DateStyle::Line, 21,
+     {gBgFace, Align::Left, 197}, 12, 34, 4,
+     {gDeltaFace, Align::Right, 188}, {gSmallFace, Align::Right, 211}},
+    // Balanced
+    {130, {gNum104, Align::Center, 82}, DateStyle::Line, 21,
+     {gNum80, Align::Left, 182}, 8, 34, 5,
+     {gNum46, Align::Right, 161}, {gText20, Align::Right, 207}},
+    // GlucoseFirst
+    {59, {gNum50, Align::Left, 30}, DateStyle::Stacked, 19,
+     {gNum136, Align::Left, 122}, 12, 46, 6,
+     {gNum46, Align::Left, 208}, {gText26, Align::Right, 208}},
+    // EqualRows
+    {96, {gNum96, Align::Left, 50}, DateStyle::Split, 24,
+     {gNum96, Align::Left, 142}, 10, 42, 6,
+     {gNum46, Align::Right, 142}, {gText26, Align::Left, 209}},
+};
+
+const Layout& layoutOf(const ScreenModel& m) { return kLayouts[(int)m.layout]; }
+
+int alignX(Align a) { return a == Align::Left ? 0 : a == Align::Right ? kContentW : kContentW / 2; }
 
 // ---- Regions ----------------------------------------------------------------
 
@@ -193,45 +252,66 @@ bool gFullRedraw = true;
 bool gDebugShown = false;
 bool gProgressShown = false;
 
-void drawTopLine(const ScreenModel& m) {
-  renderRegion(kTopY, kTopH, [&](LGFX_Sprite& s, int oy) {
-    int cy = oy + kTopH / 2;
-    drawText(s, gTextFace, m.date, 0, cy, Align::Left, palette(m).dim);
-    drawText(s, gTextFace, m.temp, kContentW, cy, Align::Right, palette(m).dim);
-  });
-}
-
-void drawClock(const ScreenModel& m) {
-  renderRegion(kClockY, kClockH, [&](LGFX_Sprite& s, int oy) {
-    drawText(s, gClockFace, m.time, kContentW / 2, oy + kClockH / 2, Align::Center, palette(m).clock);
-  });
-}
-
-void drawStrip(const ScreenModel& m) {
-  renderRegion(kStripY, kStripH, [&](LGFX_Sprite& s, int oy) {
-    const Palette& p = palette(m);
-    int cy = oy + kBgCenterY;
-    if (!m.hasBg) {
-      drawText(s, gBgFace, "---", 0, cy, Align::Left, p.grey);
-      drawText(s, gSmallFace, m.age, kContentW, oy + kAgeCenterY, Align::Right, m.ageAlert ? kRed : p.dim);
+// Everything above the divider.
+void drawHeader(const ScreenModel& m) {
+  const Layout& l = layoutOf(m);
+  const Palette& p = palette(m);
+  char weekday[sizeof(m.date)] = "";
+  const char* date = m.date;
+  if (l.dateStyle == DateStyle::Split) {
+    if (const char* space = strchr(m.date, ' ')) {
+      strlcpy(weekday, m.date, space - m.date + 1);
+      date = space + 1;
+    }
+  }
+  renderRegion(0, l.dividerY, [&](LGFX_Sprite& s, int oy) {
+    drawText(s, l.time.face, m.time, alignX(l.time.align), oy + l.time.cy, l.time.align, p.clock);
+    int y = oy + l.dateY;
+    if (l.dateStyle == DateStyle::Line) {
+      drawText(s, gTextFace, date, 0, y, Align::Left, p.dim);
+      drawText(s, gTextFace, m.temp, kContentW, y, Align::Right, p.dim);
       return;
     }
-    uint32_t color = m.stale ? p.grey : rangeColor(m);
-    int w = drawText(s, gBgFace, m.bg, 0, cy, Align::Left, color);
-    if (m.stale) s.fillRect(0, cy - 2, w, 4, p.grey);  // strike-through
-    drawTrend(s, m.trend, w + kArrowGap, cy, color);
-
-    if (m.delta[0]) {
-      // Typographic minus for negative deltas.
-      char delta[12];
-      if (m.delta[0] == '-')
-        snprintf(delta, sizeof(delta), "\xE2\x88\x92%s", m.delta + 1);
-      else
-        strlcpy(delta, m.delta, sizeof(delta));
-      drawText(s, gDeltaFace, delta, kContentW, oy + kDeltaCenterY, Align::Right, color);
+    if (l.dateStyle == DateStyle::Split) {
+      drawText(s, gTextFace, weekday, kContentW, y, Align::Right, p.dim);
+      y += kDateLineH;
     }
-    drawText(s, gSmallFace, m.age, kContentW, oy + kAgeCenterY, Align::Right,
-             m.ageAlert ? kRed : p.dim);
+    drawText(s, gTextFace, date, kContentW, y, Align::Right, p.dim);
+    drawText(s, gTextFace, m.temp, kContentW, y + kDateLineH, Align::Right, p.dim);
+  });
+}
+
+// Everything below the divider.
+void drawStrip(const ScreenModel& m) {
+  const Layout& l = layoutOf(m);
+  const Palette& p = palette(m);
+  const int top = l.dividerY + 1;
+  uint32_t color = !m.hasBg || m.stale ? p.grey : rangeColor(m);
+
+  char delta[12] = "";
+  if (m.hasBg && m.delta[0] == '-')
+    snprintf(delta, sizeof(delta), "\xE2\x88\x92%s", m.delta + 1);  // typographic minus
+  else if (m.hasBg)
+    strlcpy(delta, m.delta, sizeof(delta));
+
+  renderRegion(top, kH - top, [&](LGFX_Sprite& s, int bandY) {
+    int oy = bandY - top;  // from screen to sprite coordinates
+    int cy = oy + l.bg.cy;
+    int right = drawText(s, l.bg.face, m.hasBg ? m.bg : "---", 0, cy, Align::Left, color);
+    if (m.hasBg) {
+      if (m.stale) s.fillRect(0, cy - l.strikeH / 2, right, l.strikeH, p.grey);  // strike-through
+      if (m.trend != Trend::None) right = drawTrend(s, m.trend, right + l.arrowGap, cy, l.arrowBox, color);
+    }
+
+    // Rare long texts ("Refresh failed", a two-digit jump) that would run into
+    // the reading beside them fall back to BigClock's smaller fonts.
+    auto draw = [&](const TextPos& t, const Face& small, const char* text, uint32_t c) {
+      bool beside = t.align == Align::Right && l.delta.align == Align::Right;
+      bool tooWide = beside && right + kMinGap + textWidth(s, t.face, text) > kContentW;
+      drawText(s, tooWide ? small : t.face, text, alignX(t.align), oy + t.cy, t.align, c);
+    };
+    draw(l.delta, gDeltaFace, delta, color);
+    draw(l.age, gSmallFace, m.age, m.ageAlert ? kRed : p.dim);
   });
 }
 
@@ -387,13 +467,13 @@ void displaySplash(const SplashModel& m, const char* version) {
 
 void displayUpdate(const ScreenModel& m) {
   if (!gBand.getBuffer()) return;
-  bool full = gFullRedraw || gDebugShown || m.night != gShown.night;
+  bool full = gFullRedraw || gDebugShown || m.night != gShown.night || m.layout != gShown.layout;
   if (full) {
     M5.Display.fillScreen(kBg);
-    M5.Display.drawFastHLine(kPadX, kDividerY, kContentW, palette(m).divider);
+    M5.Display.drawFastHLine(kPadX, layoutOf(m).dividerY, kContentW, palette(m).divider);
   }
-  if (full || strcmp(m.date, gShown.date) || strcmp(m.temp, gShown.temp)) drawTopLine(m);
-  if (full || strcmp(m.time, gShown.time)) drawClock(m);
+  if (full || strcmp(m.date, gShown.date) || strcmp(m.temp, gShown.temp) || strcmp(m.time, gShown.time))
+    drawHeader(m);
   if (full || stripChanged(m, gShown)) drawStrip(m);
   gShown = m;
   gFullRedraw = false;

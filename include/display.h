@@ -1,4 +1,4 @@
-// Screen rendering: layout "A" bedside clock plus a debug page.
+// Screen rendering: the bedside clock in four layouts, plus a debug page.
 //
 // Every region is rendered off-screen through one small, reused band sprite
 // and pushed in one go, so nothing flickers and no full-screen buffer is
@@ -8,6 +8,7 @@
 #include <Arduino.h>
 
 #include "glucose.h"
+#include "layout.h"
 
 // Everything the main screen shows. Strings are UTF-8.
 struct ScreenModel {
@@ -24,6 +25,7 @@ struct ScreenModel {
   char age[20] = "";    // "3 min ago" / "just now" / "Refreshing…"
   bool ageAlert = false;  // age line in red (stale, or a failed refresh)
   bool night = false;     // night colours: warm grey text, dim green in range
+  LayoutId layout = LayoutId::BigClock;
 };
 
 void displayBegin();  // after M5.begin()

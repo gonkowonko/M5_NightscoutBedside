@@ -138,6 +138,7 @@ ScreenModel buildModel() {
   time_t now = time(nullptr);
   bool timeOk = timeIsValid();
   m.night = gCfg.nightColours == 1 || (gCfg.nightColours == 2 && inNightHours());
+  m.layout = gCfg.layout;
 
   if (timeOk) {
     tm lt;
@@ -448,6 +449,7 @@ void applySettings(const AppConfig& s) {
   gCfg.nightEnd = s.nightEnd;
   gCfg.nightBrightness = s.nightBrightness;
   gCfg.nightColours = s.nightColours;
+  gCfg.layout = s.layout;
   gAppliedBrightness = -1;  // re-evaluate on the next loop
   displayInvalidate();
 }

@@ -6,6 +6,8 @@
 
 #include <Arduino.h>
 
+#include "layout.h"
+
 constexpr int kMaxWifi = 10;  // [wlan0]..[wlan9]
 
 struct AppConfig {
@@ -32,6 +34,7 @@ struct AppConfig {
   int nightEnd = 7 * 60;
   int nightBrightness = 5;   // percent
   int nightColours = 0;      // 0 standard, 1 night colours always, 2 during night hours
+  LayoutId layout = LayoutId::BigClock;
 
   // [wlanN]
   int wifiCount = 0;

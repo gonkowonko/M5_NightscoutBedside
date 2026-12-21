@@ -84,6 +84,7 @@ void handleGetConfig() {
   doc["nightStart"] = hhmm(c.nightStart);
   doc["nightEnd"] = hhmm(c.nightEnd);
   doc["nightColours"] = c.nightColours;
+  doc["layout"] = layoutName(c.layout);
   doc["timeFormat"] = c.timeFormat;
   doc["dateFormat"] = c.dateFormat;
   doc["tz"] = c.tz;
@@ -170,6 +171,7 @@ void handlePostConfig() {
     return sendError("Night times must be HH:MM");
   next.nightColours = in["nightColours"] | -1;
   if (next.nightColours < 0 || next.nightColours > 2) return sendError("Colours must be 0, 1 or 2");
+  if (!parseLayout(in["layout"] | "", next.layout)) return sendError("Choose a screen layout");
 
   next.timeFormat = (in["timeFormat"] | 0) == 1 ? 1 : 0;
   next.dateFormat = (in["dateFormat"] | 0) == 1 ? 1 : 0;

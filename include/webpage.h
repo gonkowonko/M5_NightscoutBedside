@@ -33,6 +33,11 @@ input:focus,select:focus{outline:2px solid var(--green);outline-offset:-1px;bord
 .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
 .row>div,.row3>div{min-width:0}
+.legend{padding:0;margin:0 0 4px;color:var(--dim);font-size:14px}
+.radio{display:flex;align-items:center;gap:12px;margin:0;padding:8px 0;min-height:48px;color:var(--text);font-size:16px;cursor:pointer}
+.radio input{flex:none;width:20px;height:20px;min-height:0;margin:0;accent-color:var(--green)}
+.radio input:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+.radio .hint{display:block;margin:0;color:var(--dim)}
 .hint{color:var(--faint);font-size:13px;margin:6px 0 0}
 .check{display:flex;align-items:center;gap:8px;margin-top:10px;color:var(--dim);font-size:14px}
 .check input{width:auto;min-height:0}
@@ -122,6 +127,12 @@ padding:10px 14px;min-height:44px;cursor:pointer}
 </section>
 
 <section><h2>Clock</h2>
+<fieldset id="layouts" style="margin-bottom:12px"><legend class="legend">Screen layout</legend>
+<label class="radio"><input type="radio" name="layout" value="big_clock"><span>Big clock<span class="hint">The time fills the screen, with glucose below</span></span></label>
+<label class="radio"><input type="radio" name="layout" value="balanced"><span>Balanced<span class="hint">A smaller clock and a larger glucose reading</span></span></label>
+<label class="radio"><input type="radio" name="layout" value="glucose_first"><span>Glucose first<span class="hint">A huge glucose reading, with the time small at the top</span></span></label>
+<label class="radio"><input type="radio" name="layout" value="equal_rows"><span>Equal rows<span class="hint">Time and glucose the same size</span></span></label>
+</fieldset>
 <div class="row">
 <div><label for="timeFormat">Time</label><select id="timeFormat"><option value="0">24 hour</option><option value="1">12 hour</option></select></div>
 <div><label for="dateFormat">Date</label><select id="dateFormat"><option value="0">Wed 14 Oct</option><option value="1">Wed Oct 14</option></select></div>
@@ -205,6 +216,7 @@ async function load(){
   $('stale').value=cfg.staleMinutes;setOffset(cfg.tempOffset);
   ['b1','b2','b3'].forEach((k,i)=>$(k).value=cfg.brightness[i]);
   $('nightMode').checked=cfg.nightMode;$('nightColours').value=cfg.nightColours;syncNight();$('nightStart').value=cfg.nightStart;$('nightEnd').value=cfg.nightEnd;$('nightB').value=cfg.nightBrightness;
+  document.querySelector('input[name=layout][value='+cfg.layout+']').checked=true;
   $('timeFormat').value=cfg.timeFormat;$('dateFormat').value=cfg.dateFormat;
   $('tz').value=cfg.tz;syncTz();
   const w=cfg.wifi[0]||{ssid:'',hasPass:false};
@@ -234,6 +246,7 @@ $('save').onclick=async()=>{
     showMgdl:$('unit').value==='1',staleMinutes:+$('stale').value,tempOffset:parseFloat($('tempOffset').value),
     brightness:['b1','b2','b3'].map(k=>+$(k).value),nightMode:$('nightMode').checked,nightColours:+$('nightColours').value,nightBrightness:+$('nightB').value,
     nightStart:$('nightStart').value,nightEnd:$('nightEnd').value,
+    layout:document.querySelector('input[name=layout]:checked').value,
     timeFormat:+$('timeFormat').value,dateFormat:+$('dateFormat').value,tz:$('tz').value.trim(),
     wifi:[{ssid:$('ssid').value.trim(),pass:$('wpass').value,
       orig:$('ssid').value.trim()===(cfg.wifi[0]||{}).ssid?0:-1}]};
